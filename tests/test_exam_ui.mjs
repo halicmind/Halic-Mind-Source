@@ -31,3 +31,16 @@ test('confirmed revised date displays new Turkey time and prior-date warning',()
  assert.match(html,/Sınav tarihi güncellendi/);
  assert.doesNotMatch(html,/Bu grubu seç/);
 });
+
+test('general final revision and holiday exclusions appear with their official source',()=>{
+ const period={label:'Final',start_date:'2026-12-26',end_date:'2027-01-07',revision_date:'2026-12-01',
+   no_exams_from:'2026-12-31T14:00:00+03:00',no_exams_through:'2027-01-03',revision_url:'https://halic.edu.tr/tr/duyurular/final'};
+ const calendar={term_id:1,status:'calendar_range',checked_on:'2026-10-29',periods:[period],exams:[]};
+ const html=ui.page({...state,examCalendars:[calendar]});
+ assert.match(html,/7 Ocak 2027/);
+ assert.match(html,/31 Aralık saat 14:00.*3 Ocak sonuna kadar/);
+ assert.ok(html.includes(period.revision_url));
+ assert.doesNotMatch(html,/Resmi dosyayla eşleşti|Son kontrolde duyuru/);
+ const changed=ui.page({...state,examCalendars:[calendar],examSync:{errors:[{url:period.revision_url,message:'İnceleme'}]}});
+ assert.match(changed,/Son kontrolde duyuru doğrulanamadı/);
+});

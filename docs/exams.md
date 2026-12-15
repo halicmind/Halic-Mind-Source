@@ -20,6 +20,12 @@ Bakım amacıyla elle kontrol:
 
 Ekrandaki **Ekranı yenile**, son kaydedilmiş sunucu sonucunu getirir; üniversiteye yeni tarama isteği başlatmaz. Son deneme zamanı, erişim hataları ve dosya inceleme bilgileri Sınavlar ekranında görülebilir.
 
+## Metinle duyurulan takvim değişiklikleri
+
+[1 Aralık 2026 duyurusu](https://halic.edu.tr/tr/duyurular/2026-2027-akademik-yili-guz-donemi-final-sinav-takvimi-hakkinda-onemli-duyuru) güz finallerinin bitişini 7 Ocak 2027 olarak güncelledi. 31 Aralık 2026 saat 14.00 itibarıyla 3 Ocak 2027 sonuna kadar sınav yapılmayacak. Bu bilgi genel takvim içindir. Ders bazında sınav saati oluşturmaz.
+
+Tarayıcı, duyuru başlığını ve metindeki açık final bitiş tarihini denetler. Yıl, dönem, sınav türü, gün adı ve tarih tutarlı olmalıdır. Bilinen duyurudaki bitiş tarihi ve sınavsız zaman aralığı, `backend/app/data/academic_calendar_2026.json` içindeki incelenmiş kayıtla karşılaştırılır. Duyuru değişirse veya başka bir duyuruda yeni bitiş tarihi bulunursa kaynak kontrolünde inceleme uyarısı çıkar. İncelemeden sonra takvim kaydı ve ilgili testler birlikte güncellenir. Tanınmayan metin otomatik olarak yayımlanmaz.
+
 ## Excel okuma ve eşleştirme
 
 XLSX ve eski XLS okunur. Makrolar çalıştırılmaz; formüller hesaplanmaz. ZIP açılmış boyutu 60 MB, sayfa/satır/sütun sınırları denetlenir. Tarih ve saat açıkça doğrulanır. PDF, resim, şifreli dosya ve bilinmeyen tablo düzeni otomatik aktarılmaz; inceleme bilgisi oluşur.

@@ -72,6 +72,55 @@ def file_links(html, base):
     return found
 
 
+MONTHS = 'ocak subat mart nisan mayis haziran temmuz agustos eylul ekim kasim aralik'.split()
+WEEKDAYS = 'pazartesi sali carsamba persembe cuma cumartesi pazar'.split()
+
+
+def calendar_revision(html, info):
+    """Read a Turkish final-period amendment, never an individual course date."""
+    soup = BeautifulSoup(html, 'html.parser')
+    heading = soup.find('h1')
+    context = announcement_context(heading.get_text(' ', strip=True)) if heading else None
+    if not context or context['exam_type'] != 'final' or any(info[k] != v for k, v in context.items()):
+        return None
+
+    # Only accept explicit changes in the article body, not dates in other links or navigation.
+    article = soup.find('article') or soup.find('main')
+    if not article:
+        return None
+    body = normalized(article.get_text(' ', strip=True))
+    changes = re.findall(
+        r'final sinavlarinin bitis tarihi (\d{1,2}) ([a-z]+) (\d{4}) ([a-z]+) olarak guncellenmistir\b', body)
+    if len(changes) != 1 or body.count('bitis tarihi') != 1:
+        return None
+    day, month, year, weekday = changes[0]
+    try:
+        end = date(int(year), MONTHS.index(month) + 1, int(day))
+    except ValueError:
+        return None
+    if WEEKDAYS[end.weekday()] != weekday or end.year not in (info['academic_year'], info['academic_year']+1):
+        return None
+    return end, body
+
+
+def matches_revision(revision, period):
+    """Do not silently accept an edited end date or moved holiday restrictions."""
+    end, body = revision
+    if end.isoformat() != period['end_date']:
+        return False
+    start = datetime.fromisoformat(period['no_exams_from']).astimezone(ISTANBUL)
+    through = date.fromisoformat(period['no_exams_through'])
+    first = start.date() + timedelta(days=1)
+    if not first <= through <= end or (first.year, first.month) != (through.year, through.month):
+        return False
+    days = ' '.join(str(day) for day in range(first.day, through.day))
+    cutoff = (f'{start.day} {MONTHS[start.month-1]} {start.year} {WEEKDAYS[start.weekday()]} '
+              f'gunu saat {start:%H %M} itibariyla sinav yapilmayacaktir')
+    closure = (f'{days} ve {through.day} {MONTHS[through.month-1]} {through.year} '
+               'tarihlerinde sinav gerceklestirilmeyecektir')
+    return cutoff in body and closure in body
+
+
 ALIASES = {
     'code': {'ders kodu','course code','dersin kodu'},
     'name': {'ders adi','course name','dersin adi'},

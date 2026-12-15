@@ -26,7 +26,11 @@
       "exam_type": "final",
       "label": "Final",
       "start_date": "2026-12-26",
-      "end_date": "2027-01-05"
+      "end_date": "2027-01-07",
+      "revision_url": "https://halic.edu.tr/tr/duyurular/2026-2027-akademik-yili-guz-donemi-final-sinav-takvimi-hakkinda-onemli-duyuru",
+      "revision_date": "2026-12-01",
+      "no_exams_from": "2026-12-31T14:00:00+03:00",
+      "no_exams_through": "2027-01-03"
     },
     {
       "term_type": "fall",

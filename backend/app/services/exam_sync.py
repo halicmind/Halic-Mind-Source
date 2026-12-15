@@ -15,7 +15,8 @@ from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.exam import ExamDocument, ExamSyncState
 from bs4 import BeautifulSoup
-from app.services.exam_files import announcement_context, official_url, announcement_links, file_links, read_excel, next_listing_page
+from app.services.exams import CALENDAR
+from app.services.exam_files import calendar_revision, matches_revision, announcement_context, official_url, announcement_links, file_links, read_excel, next_listing_page
 
 logger=logging.getLogger(__name__)
 LISTING = 'https://halic.edu.tr/tr/tum-duyurular'
@@ -150,7 +151,15 @@ def run_sync(*, force=False, session_factory=SessionLocal, fetcher=fetch):
                     if actual is None or any(actual[key]!=info[key] for key in ('academic_year','term_type','exam_type')):
                         db.execute(update(ExamDocument).where(ExamDocument.announcement_url==announcement,ExamDocument.current.is_(True)).values(status='stale'))
                         raise ValueError('Duyuru başlığının yıl/dönem/sınav türü doğrulanamadı.')
-                if not links:
+                period = next((p for p in CALENDAR['periods'] if p.get('revision_url') == announcement
+                               and p['term_type'] == info['term_type'] and p['exam_type'] == info['exam_type']
+                               and info['academic_year'] == CALENDAR['academic_year']), None)
+                revision = calendar_revision(html, info) if period or not links else None
+                if period and (not revision or not matches_revision(revision, period)):
+                    errors.append(dict(url=announcement, message='Takvim değişikliği doğrulanamadı. Güncel aralığı resmî duyurudan kontrol et.'))
+                elif revision and not period:
+                    errors.append(dict(url=announcement, message=f'Yeni final bitiş tarihi ({revision[0]:%d.%m.%Y}) takvim için inceleme bekliyor.'))
+                elif not links and not period:
                     errors.append(dict(url=announcement,message='Excel bağlantısı bulunamadı; farklı dosya biçimi veya sayfa incelemesi gerekiyor.'))
                 # URLs removed from a successfully fetched announcement are no longer authoritative.
                 for old in db.scalars(select(ExamDocument).where(ExamDocument.announcement_url==announcement,ExamDocument.current.is_(True))).all():

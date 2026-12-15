@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -9,6 +9,10 @@ class ExamPeriod(BaseModel):
     label: str
     start_date: date
     end_date: date
+    revision_url: str | None = None
+    revision_date: date | None = None
+    no_exams_from: datetime | None = None
+    no_exams_through: date | None = None
 
 
 class TermExamCalendar(BaseModel):

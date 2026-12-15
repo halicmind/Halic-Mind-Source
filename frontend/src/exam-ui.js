@@ -70,6 +70,22 @@ export function createExamUI({e,icon,button,termPicker,termLabel,emptyState}){
     return `<details class="exam-errors"><summary>Kontrol bekleyen kaynaklar (${errors.length})</summary><ul>${[...messages].map(([message,urls])=>
       `<li>${e(message)} <span>${[...urls].map((url,i)=>`<a href="${e(url)}" target="_blank" rel="noopener noreferrer">Kaynak ${i+1} ↗</a>`).join(' · ')}</span></li>`).join('')}</ul></details>`;
   }
+  function calendarNotices(calendar,sync) {
+    if (calendar?.status !== 'calendar_range') return '';
+    const shortDate=value=>new Intl.DateTimeFormat('tr-TR',{day:'numeric',month:'long',timeZone:'Europe/Istanbul'}).format(new Date(value));
+    return calendar.periods.filter(p=>p.revision_url?.startsWith('https://halic.edu.tr/tr/duyurular/')).map(p=>{
+      const failed=sync?.errors?.some(error=>error.url===p.revision_url);
+      const start=p.no_exams_from, through=p.no_exams_through;
+      const closure=start && through
+        ?`${e(shortDate(start))} saat ${e(displayTime(start))} itibarıyla ${e(shortDate(through+'T12:00:00Z'))} sonuna kadar sınav yapılmayacak.`:'';
+      return `<aside class="notice exam-amendment"><div>
+        <strong>${e(p.label)} dönemi için ${e(displayDate(p.revision_date+'T12:00:00Z'))} tarihli duyuru</strong>
+        <p>Genel bitiş tarihi ${e(displayDate(p.end_date+'T12:00:00Z'))}. ${closure}</p>
+        ${failed?'<p>Son kontrolde duyuru doğrulanamadı. Güncel tarihleri resmî kaynaktan kontrol et.</p>':''}
+        <a href="${e(p.revision_url)}" target="_blank" rel="noopener noreferrer">Resmî duyuruyu aç ↗</a>
+      </div></aside>`;
+    }).join('');
+  }
   function page(state){
     if (state.examState === 'loading') return '<h1>Sınavlar</h1><p role="status">Sınav takvimi yükleniyor…</p>';
     if (state.examState === 'error') return '<h1>Sınavlar</h1>' + emptyState('Sınav takvimi yüklenemedi','Takvimi tekrar yüklemeyi dene.','refresh-exams','Yeniden dene');
@@ -77,6 +93,7 @@ export function createExamUI({e,icon,button,termPicker,termLabel,emptyState}){
     const exact=calendar?.exams||[];
     const status=sync?.status==='ok'?'Kaynak kontrolü tamamlandı':sync?.status==='partial'?'Bazı kaynaklar kontrol edilemedi':'İlk kaynak kontrolü bekleniyor';
     return `<div class="page-heading"><div><span class="eyebrow">SINAV TAKİBİ</span><h1>Sınavlar</h1><p>Derslerine ait resmi tarihler ve akademik takvim aralıkları.</p></div>${termPicker()}</div>
+    ${calendarNotices(calendar,sync)}
     ${term?`<h2 class="exam-section-title">Derslerimin sınavları</h2>${courseSchedules(state,exact)}
       <section class="panel panel-padding"><h2>Diğer derslerin sınavları</h2>
       <form data-form="exam-search" class="modal-search"><input type="search" name="query" aria-label="Ders adı veya kodu" placeholder="Ders adı veya kodu" minlength="2" maxlength="100" required><button class="btn primary" type="submit">Ara</button><div class="form-error"></div></form>
@@ -85,7 +102,7 @@ export function createExamUI({e,icon,button,termPicker,termLabel,emptyState}){
     <section class="exam-sync"><div><strong>${e(status)}</strong><p>${sync?.succeeded_at?`Son başarılı kontrol: ${e(displayDate(sync.succeeded_at))} ${e(displayTime(sync.succeeded_at))}<br>`: ''}${sync?.checked_at?`Son deneme: ${e(displayDate(sync.checked_at))} ${e(displayTime(sync.checked_at))}`:'Henüz kontrol kaydı yok.'} · ${sync?.enabled?'Sunucu açıkken otomatik kontrol etkin.':'Otomatik kontrol kapalı.'}</p></div>${button('refresh-exams','Ekranı yenile','light','refresh')}</section>
     ${sourceErrors(sync?.errors)}
     ${publishedSchedules(calendar?.documents)}</details>
-    ${!calendar?emptyState('Önce dönemini oluştur','Sınav takvimi seçtiğin akademik yıla ve döneme göre gösterilecek.','new-term','Dönem oluştur',false,'calendar'):calendar.status==='unavailable'?emptyState('Genel takvim henüz doğrulanmadı',calendar.reason,null,null,false,'calendar'):`<h2 class="exam-section-title">Genel sınav aralıkları</h2><div class="exam-source"><span>Kaynak kontrolü: ${e(displayDate(calendar.checked_on+'T12:00:00Z'))} · ${e(termLabel(term))}</span><a href="${e(calendar.source_url)}" target="_blank" rel="noopener noreferrer">Resmi akademik takvimi aç ↗</a></div><div class="exam-periods">${calendar.periods.map(period=>`<article class="exam-period"><span class="eyebrow">AKADEMİK TAKVİM</span><h2>${e(period.label)}</h2><p class="exam-range">${e(displayDate(period.start_date+'T12:00:00Z'))}<br><span>— ${e(displayDate(period.end_date+'T12:00:00Z'))}</span></p><span class="pill amber">Genel aralık · ders tarihi değil</span></article>`).join('')}</div>`}
+    ${!calendar?emptyState('Önce dönemini oluştur','Sınav takvimi seçtiğin akademik yıla ve döneme göre gösterilecek.','new-term','Dönem oluştur',false,'calendar'):calendar.status==='unavailable'?emptyState('Genel takvim henüz doğrulanmadı',calendar.reason,null,null,false,'calendar'):`<h2 class="exam-section-title">Genel sınav aralıkları</h2><div class="exam-source"><span>Temel takvim kontrolü: ${e(displayDate(calendar.checked_on+'T12:00:00Z'))} · ${e(termLabel(term))}</span><a href="${e(calendar.source_url)}" target="_blank" rel="noopener noreferrer">Resmi akademik takvimi aç ↗</a></div><div class="exam-periods">${calendar.periods.map(period=>`<article class="exam-period"><span class="eyebrow">AKADEMİK TAKVİM</span><h2>${e(period.label)}</h2><p class="exam-range">${e(displayDate(period.start_date+'T12:00:00Z'))}<br><span>— ${e(displayDate(period.end_date+'T12:00:00Z'))}</span></p><span class="pill amber">Genel aralık · ders tarihi değil</span></article>`).join('')}</div>`}
     <p class="field-help">Tüm saatler Türkiye saatidir (UTC+3). Mazeret ve bütünleme aralıkları sınava giriş hakkı oluşturmaz. Üniversitenin güncel duyurusu esastır. Hazırlık derslerinde yalnızca açıkça hazırlık olarak belirtilen sınavlar eşleştirilir.</p>`;
   }
   return {page,searchResults};

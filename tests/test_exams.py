@@ -9,7 +9,7 @@ def test_calendar_ranges_are_not_exact_exams():
     assert result['status']=='calendar_range'
     assert result['exams']==[]
     assert result['periods'][0]['start_date']=='2026-11-07'
-    assert result['periods'][2]['end_date']=='2027-01-05'
+    assert result['periods'][2]['end_date']=='2027-01-07'
     assert result['source_url'].startswith('https://halic.edu.tr/')
 
 
@@ -363,3 +363,48 @@ def test_annual_terms_list_both_semesters_without_reclassifying_summer():
     from app.services.exams import published_term_types
     assert published_term_types(SimpleNamespace(term_type='annual')) == ('annual', 'fall', 'spring')
     assert published_term_types(SimpleNamespace(term_type='spring')) == ('spring',)
+
+
+def test_fall_amendment_api_is_scoped_to_the_general_final_period(academic_app):
+    env = academic_app
+    term(env)
+    calendar = env.client.get('/api/v1/exams/calendar').json()[0]
+    final, = [p for p in calendar['periods'] if p['revision_url']]
+    assert final['exam_type'] == 'final'
+    assert (final['start_date'], final['end_date']) == ('2026-12-26', '2027-01-07')
+    assert final['no_exams_from'] == '2026-12-31T14:00:00+03:00'
+    assert final['no_exams_through'] == '2027-01-03'
+    assert final['revision_date'] == '2026-12-01'
+    assert calendar['exams'] == []
+    spring = calendar_for_term(SimpleNamespace(id=2,academic_year=2026,term_type='spring',is_preparation=False),'bachelor')
+    assert not any(p.get('revision_url') for p in spring['periods'])
+
+
+def test_text_amendment_is_verified_without_a_workbook(academic_app):
+    from app.services.exams import CALENDAR
+    notice = next(p['revision_url'] for p in CALENDAR['periods'] if 'revision_url' in p)
+    title = '2026-2027 Akademik Yılı Güz Dönemi Final Sınav Takvimi Hakkında Önemli Duyuru'
+    article = f"""<article><h1>{title}</h1><ul>
+      <li><strong>31 Aralık 2026 Perşembe günü saat 14.00 itibarıyla</strong> sınav yapılmayacaktır.</li>
+      <li>1, 2 ve 3 Ocak 2027 tarihlerinde sınav gerçekleştirilmeyecektir.</li>
+      <li>Final sınavlarının bitiş tarihi <strong>7 Ocak 2027 Perşembe</strong> olarak güncellenmiştir.</li>
+      </ul></article>"""
+
+    def poll(page, url=notice):
+        def fetcher(target, limit):
+            return (page if target == url else f'<a href="{url}">{title}</a>').encode()
+        def factory():
+            return Session(bind=academic_app.connection, join_transaction_mode='create_savepoint')
+        return run_sync(force=True, session_factory=factory, fetcher=fetcher)
+
+    assert poll(article) == {'status':'ok','files_seen':0,'errors':0}
+    for changed in [article.replace('14.00','13.00'), article.replace('3 Ocak','4 Ocak'),
+                    article.replace('7 Ocak 2027 Perşembe','8 Ocak 2027 Cuma'),
+                    article.replace('Güz','Bahar'),article.replace('2026-2027','2025-2026'),
+                    article.replace('Final sınavlarının','Vize sınavlarının'),'<article/>']:
+        assert poll(changed)['status'] == 'partial'
+    assert poll(article, ANNOUNCEMENT)['status'] == 'partial'
+    status = academic_app.client.get('/api/v1/exams/sync-status').json()
+    assert '07.01.2027' in status['errors'][0]['message']
+    assert poll('<h1>Eksik program</h1>', ANNOUNCEMENT)['status'] == 'partial'
+    assert academic_app.connection.scalar(text('SELECT count(*) FROM exam_documents')) == 0
