@@ -1,4 +1,5 @@
 import './build-public.mjs';
+import { build } from 'esbuild';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -21,9 +22,17 @@ async function hashSources(directory) {
 }
 await hashSources(new URL('src/', root));
 const index = await readFile(new URL('index.html', root), 'utf8');
+// Ship the student app in one request, including transitive module dependencies.
+const bundle = await build({
+  entryPoints: [fileURLToPath(new URL('src/app.js', root))],
+  bundle: true, format: 'esm', target: 'es2020', minify: true, write: false
+});
+const script = bundle.outputFiles[0].contents;
+digest.update(script);
 digest.update(index);
 const version = digest.digest('hex').slice(0, 12);
 await cp(new URL('src/', root), new URL(`assets/${version}/`, output), { recursive: true });
+await writeFile(new URL(`assets/${version}/app.js`, output), script);
 await mkdir(new URL('app/', output), { recursive: true });
 await writeFile(new URL('app/index.html', output), index.replaceAll('"/assets/', `"/assets/${version}/`));
 await cp(new URL('public/', root), output, { recursive: true });

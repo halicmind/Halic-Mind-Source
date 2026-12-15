@@ -9,11 +9,13 @@
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg">
   <link rel="stylesheet" href="/assets/styles.css">
   <link rel="stylesheet" href="/assets/halic-theme.css">
+  <script defer src="/assets/startup.js"></script>
   <script type="module" src="/assets/app.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">İçeriğe geç</a>
-  <div id="app"><div class="boot"><span class="loader"></span><p>Haliç Mind hazırlanıyor…</p></div></div>
+  <div id="app"><div class="boot"><span class="loader"></span><div><p role="status">Haliç Mind hazırlanıyor…</p>
+    <form hidden action="/app/" method="get"><button class="btn primary" type="submit">Yeniden dene</button></form></div></div></div>
   <div id="toasts" role="status" aria-live="polite" aria-atomic="true"></div>
   <dialog id="modal" aria-labelledby="modal-title"></dialog>
   <footer><a href="/about/">Haliç Mind hakkında</a> · <a href="/privacy/">Gizlilik Politikası</a> · <a href="/terms/">Kullanım Koşulları</a></footer>

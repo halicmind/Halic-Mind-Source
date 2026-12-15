@@ -199,8 +199,7 @@ function planKind(cu){
 let workspaceRequest=0,centerRequest=0;
 async function loadWorkspace(){
   const user=state.user,request=++workspaceRequest;if(!user)return false;
-  await loadCatalog();
-  const results=await Promise.all([api('/users/me/academic-profile').catch(error=>{if(error.status===404)return null;throw error;}),allPages('/terms'),allPages('/enrollments?include_archived=true'),allPages('/assignments?include_archived=true')]);
+  const [, ...results]=await Promise.all([loadCatalog(),api('/users/me/academic-profile').catch(error=>{if(error.status===404)return null;throw error;}),allPages('/terms'),allPages('/enrollments?include_archived=true'),allPages('/assignments?include_archived=true')]);
   if(user!==state.user||request!==workspaceRequest)return false;
   [state.profile,state.terms,state.courses,state.assignments]=results;
   if(!state.terms.some(term=>term.id===state.termId)) state.termId=(state.terms.find(t=>t.id===storedTerm())||preferredTerm())?.id || null;
@@ -1187,9 +1186,13 @@ window.addEventListener('hashchange',async()=>{
 
 async function boot(){
   try{
-    state.config=await api('/ui-config',{quiet401:true});
+    const [config,user]=await Promise.all([
+      api('/ui-config',{quiet401:true}),
+      api('/users/me',{quiet401:true}).catch(error=>{if(error.status===401)return null;throw error;})
+    ]);
+    state.config=config;
+    state.user=user;
     document.title=`${applicationName()} · Öğrenci alanı`;
-    try{state.user=await api('/users/me',{quiet401:true});}catch(error){if(error.status!==401)throw error;}
     if(state.user){await loadWorkspace();renderDestination();}else {renderAuth();if(location.hash.includes('google=error')&&location.hash.includes('reason=session'))toast('Google bağlantısını tamamlamak için tekrar giriş yapıp Bağlantılar ekranından yeniden başlat.',true);if(location.hash.includes('microsoft_error=1')){history.replaceState(null,'','#/login');toast('Okul hesabıyla giriş tamamlanamadı. Haliç öğrenci hesabını seçip tekrar dene. Okul yönetici onayı gerekebilir.',true);}}
   }catch(error){
     if(error.name==='AbortError')return;

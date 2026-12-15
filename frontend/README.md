@@ -1,6 +1,6 @@
 # HalicMind frontend
 
-HTML lives in `index.html`; browser JavaScript, CSS and SVG assets live in `src/`. The API remains in `../backend/`. There is no framework dependency or install step for the frontend build.
+HTML lives in `index.html`; browser JavaScript, CSS and SVG assets live in `src/`. The API remains in `../backend/`. Run `npm ci` in `frontend/` before building. esbuild bundles the student modules into one versioned file.
 
 ## Cloudflare Pages
 
