@@ -29,3 +29,16 @@ test('Static requests use Pages assets', async () => {
   });
   assert.equal(await response.text(), 'asset');
 });
+
+test('Public FastAPI pages stay on the API origin and redirects stay on the site', async t => {
+  const env={API_ORIGIN:'https://backend.test',ASSETS:{fetch:async()=>new Response('static')}};
+  t.mock.method(globalThis,'fetch',async req=>new Response(req.url));
+  for(const path of ['/docs','/docs/oauth2-redirect','/redoc','/openapi.json','/health']){
+    const url='https://halicmind.com'+path;
+    const result=await worker.fetch(new Request(url+'?v=1'),env);
+    assert.equal(await result.text(),'https://backend.test'+path+'?v=1');
+    assert.equal((await worker.fetch(new Request(url+'/'),env)).headers.get('location'),url);
+    assert.equal((await worker.fetch(new Request(url,{method:'POST'}),env)).status,405);
+  }
+  assert.equal(await (await worker.fetch(new Request('https://halicmind.com/docs-extra'),env)).text(),'static');
+});

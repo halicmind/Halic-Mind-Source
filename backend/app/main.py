@@ -11,6 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from app.db.session import engine
 from app.api.v1.router import router
+from app.api.documentation import DESCRIPTION, TAGS, describe_operations
 from app.core.config import settings
 
 @asynccontextmanager
@@ -26,7 +27,11 @@ async def lifespan(app):
             await worker
         engine.dispose()
 
-app = FastAPI(title=settings.application_name, version='0.3.0', lifespan=lifespan)
+app = FastAPI(
+    title=settings.application_name, version='0.3.0', lifespan=lifespan,
+    description=DESCRIPTION, openapi_tags=TAGS,
+    swagger_ui_parameters={'validatorUrl': None, 'persistAuthorization': False, 'filter': True},
+)
 app.include_router(router, prefix='/api/v1')
 FRONTEND_ROOT = Path(__file__).resolve().parents[2] / 'frontend'
 if not FRONTEND_ROOT.is_dir():
@@ -108,7 +113,10 @@ async def validation_error(request, exc):
         return JSONResponse(status_code=422, content={'detail': jsonable_encoder(errors)})
     return await request_validation_exception_handler(request, exc)
 
-@app.get('/health')
+@app.get('/health', tags=['system'], summary='Sunucu ve PostgreSQL bağlantısını kontrol et',
+         responses={200: {'description': 'Program kataloğu sorgulanabildi.',
+                          'content': {'application/json': {'example': {'status': 'ok', 'database': 'postgresql'}}}},
+                    503: {'description': 'Veritabanına veya program kataloğuna erişilemiyor.'}})
 def health():
     try:
         with engine.connect() as conn:
@@ -116,3 +124,6 @@ def health():
         return {'status': 'ok', 'database': 'postgresql'}
     except SQLAlchemyError:
         raise HTTPException(status_code=503, detail='Database unavailable')
+
+
+describe_operations(app)

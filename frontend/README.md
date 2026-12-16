@@ -13,7 +13,7 @@ Connect `halicmind/Halic-Mind-Source` and set:
 - Build output directory: `dist`
 - Runtime variable: `API_ORIGIN=https://halic-mind-source.onrender.com` (also declared in `wrangler.jsonc`)
 
-The build copies browser assets into `dist/assets`, and installs the Pages Function at `dist/_worker.js`. Only `/api/*` calls invoke the Function; static requests use Pages directly. The Function forwards the browser's cookies, request body and Origin to the fixed Render backend and does not cache API responses. No database password, Gmail credentials, JWT key or Supabase secret belongs in Pages.
+The build copies browser assets into `dist/assets`, and installs the Pages Function at `dist/_worker.js`. The Function handles `/api/*`, `/docs`, `/docs/oauth2-redirect`, `/redoc`, `/openapi.json` and `/health`; static requests use Pages directly. The Function forwards the browser's cookies, request body and Origin to the fixed Render backend and does not cache API responses. No database password, Gmail credentials, JWT key or Supabase secret belongs in Pages.
 
 Render serves the student interface with `SERVE_FRONTEND=true` and `PUBLIC_ORIGIN=https://halicmind.com`.
 

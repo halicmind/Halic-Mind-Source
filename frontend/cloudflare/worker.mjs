@@ -1,8 +1,20 @@
 // Only proxy API requests to the configured backend; never accept a target URL from clients.
+const docsRoutes = ['/docs', '/docs/oauth2-redirect', '/redoc', '/openapi.json', '/health'];
+export const backendRoutes = ['/api/*', ...docsRoutes, ...docsRoutes.map(path => path + '/')];
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(request);
+    if (!url.pathname.startsWith('/api/')) {
+      if (!backendRoutes.includes(url.pathname)) return env.ASSETS.fetch(request);
+      if (!['GET', 'HEAD'].includes(request.method)) {
+        return new Response(null, {status: 405, headers: {Allow: 'GET, HEAD'}});
+      }
+      if (url.pathname.endsWith('/')) {
+        url.pathname = url.pathname.slice(0, -1);
+        return Response.redirect(url.href, 308);
+      }
+    }
     const origin = new URL(env.API_ORIGIN);
     if (origin.protocol !== 'https:' || origin.pathname !== '/' || origin.username || origin.password) {
       return new Response('Invalid API origin', { status: 503 });

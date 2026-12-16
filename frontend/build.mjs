@@ -1,4 +1,5 @@
 import './build-public.mjs';
+import { backendRoutes } from './cloudflare/worker.mjs';
 import { build } from 'esbuild';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -36,8 +37,12 @@ await writeFile(new URL(`assets/${version}/app.js`, output), script);
 await mkdir(new URL('app/', output), { recursive: true });
 await writeFile(new URL('app/index.html', output), index.replaceAll('"/assets/', `"/assets/${version}/`));
 await cp(new URL('public/', root), output, { recursive: true });
-await cp(new URL('cloudflare/worker.mjs', root), new URL('_worker.js', output));
-await writeFile(new URL('_routes.json', output), JSON.stringify({ version: 1, include: ['/api/*'], exclude: [] }));
+// Only the fetch handler is a runtime entry point. Route metadata stays in the build.
+await build({
+  stdin: { contents: "export { default } from './cloudflare/worker.mjs'", resolveDir: fileURLToPath(root) },
+  bundle: true, format: 'esm', outfile: fileURLToPath(new URL('_worker.js', output))
+});
+await writeFile(new URL('_routes.json', output), JSON.stringify({ version: 1, include: backendRoutes, exclude: [] }));
 await writeFile(new URL('_headers', output), `/*
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
